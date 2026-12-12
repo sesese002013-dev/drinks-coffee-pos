@@ -224,7 +224,6 @@ summary:focus-visible {
   color: var(--cream);
 }
 
-.demo-badge,
 .role-badge,
 .placeholder-badge {
   display: inline-flex;
@@ -239,14 +238,6 @@ summary:focus-visible {
 
 .header-date {
   display: none;
-}
-
-.demo-badge {
-  flex: 0 0 auto;
-  padding: 7px 10px;
-  border: 1px solid rgba(224, 184, 120, 0.32);
-  background: rgba(255, 250, 241, 0.06);
-  color: #efd9ba;
 }
 
 .status-dot {
@@ -1602,7 +1593,7 @@ summary:focus-visible {
   }
 }
 
-/* =========== المرحلة ب: المنتجات والوصفات والمخزون =========== */
+/* =========== المنتجات والوصفات والمخزون =========== */
 
 .catalog-page {
   display: flex;
@@ -2027,7 +2018,7 @@ summary:focus-visible {
   color: var(--danger);
 }
 
-/* =========== المرحلة ج: الإيصال والفواتير =========== */
+/* =========== الإيصال والفواتير =========== */
 
 .receipt-modal-backdrop {
   position: fixed;
@@ -2545,11 +2536,6 @@ summary:focus-visible {
     font-size: 9px;
   }
 
-  .demo-badge {
-    padding: 6px 8px;
-    font-size: 10px;
-  }
-
   .main-nav {
     gap: 4px;
     padding-inline: 8px;
@@ -2653,10 +2639,6 @@ summary:focus-visible {
 }
 
 @media (max-width: 335px) {
-  .demo-badge {
-    display: none;
-  }
-
   .brand {
     max-width: 100%;
   }
@@ -2670,7 +2652,7 @@ summary:focus-visible {
   }
 }
 
-/* =========== المرحلة د: الدخول والمستخدمون والتقارير =========== */
+/* =========== الدخول والمستخدمون والتقارير =========== */
 
 .auth-shell {
   min-height: 100vh;
@@ -2749,39 +2731,6 @@ summary:focus-visible {
 .login-submit {
   min-height: 48px;
   margin-top: 2px;
-}
-
-.login-demo {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--line-2);
-}
-
-.login-demo-title {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.login-demo-buttons {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 6px;
-}
-
-.login-demo-buttons .secondary-button {
-  min-height: 38px;
-  font-size: 11px;
-}
-
-.login-demo p {
-  margin: 0;
-  color: var(--muted-2);
-  font-size: 10.5px;
-  line-height: 1.7;
 }
 
 .header-account {
@@ -3048,9 +2997,6 @@ summary:focus-visible {
     align-items: start;
   }
 
-  .login-demo-buttons {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

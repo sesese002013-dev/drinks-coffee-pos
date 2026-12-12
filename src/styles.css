@@ -123,7 +123,6 @@ button:disabled {
   font-size: 12px;
 }
 
-.demo-badge,
 .placeholder-badge {
   display: inline-flex;
   align-items: center;
@@ -664,11 +663,6 @@ button:disabled {
 @media (max-width: 380px) {
   .app-header {
     padding-inline: 10px;
-  }
-
-  .demo-badge {
-    font-size: 11px;
-    padding-inline: 8px;
   }
 
   .main-content {
