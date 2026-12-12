@@ -32,6 +32,9 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # مستودع المعاينة يضبط VITE_DEMO_MODE=true؛ مستودع الإنتاج يتركه فارغًا.
+          VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE || 'false' }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
