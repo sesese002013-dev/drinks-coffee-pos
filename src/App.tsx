@@ -240,6 +240,7 @@ export default function App() {
             <SalesPage
               drinks={catalog.drinks}
               coffees={catalog.coffees}
+              inventory={catalog.inventory}
               cart={cart}
               setCart={setCart}
               settings={storeSettings}

@@ -14,6 +14,7 @@ import { saveInvoice } from "../invoices/invoiceRepo";
 import { Receipt } from "../invoices/Receipt";
 import { formatInvoiceNumber, type Invoice } from "../invoices/types";
 import type { StoreSettings } from "../settings/storeSettings";
+import type { InventoryItem } from "../catalog/types";
 
 function parseMajorToMinor(value: string): number | null {
   const clean = value.trim();
@@ -43,9 +44,18 @@ function normalizeSearch(value: string): string {
   return value.trim();
 }
 
+const numberFormatter = new Intl.NumberFormat("ar-u-nu-latn");
+
+function formatWeight(grams: number): string {
+  const exact = numberFormatter.format(grams);
+  if (grams < 1000) return `${exact} جم`;
+  return `${exact} جم ≈ ${numberFormatter.format(Number((grams / 1000).toFixed(2)))} كجم`;
+}
+
 export default function SalesPage({
   drinks,
   coffees,
+  inventory,
   cart,
   setCart,
   settings,
@@ -58,6 +68,7 @@ export default function SalesPage({
 }: {
   drinks: DrinkProduct[];
   coffees: CoffeeWeightProduct[];
+  inventory: InventoryItem[];
   cart: CartLine[];
   setCart: Dispatch<SetStateAction<CartLine[]>>;
   settings: StoreSettings;
@@ -137,6 +148,29 @@ export default function SalesPage({
     ? coffeePriceMinor(selectedCoffee.pricePerKiloMinor, parsedWeight)
     : 0;
   const money = (minorUnits: number): string => formatMoney(minorUnits, currency);
+  const inventoryById = useMemo(() => new Map(inventory.map((item) => [item.id, item])), [inventory]);
+
+  function stockForDrink(product: DrinkProduct): { units: number; low: boolean; out: boolean } | null {
+    if (product.recipe.length === 0) return null;
+    let units = Number.POSITIVE_INFINITY;
+    let low = false;
+    for (const component of product.recipe) {
+      const item = inventoryById.get(component.inventoryItemId);
+      if (!item || component.quantity <= 0) continue;
+      units = Math.min(units, Math.floor(item.stockQuantity / component.quantity));
+      if (item.stockQuantity <= item.lowStockLevel) low = true;
+    }
+    if (!Number.isFinite(units)) return null;
+    return { units, low: low || units <= 5, out: units <= 0 };
+  }
+
+  function stockForCoffee(product: CoffeeWeightProduct): { grams: number; low: boolean; out: boolean } | null {
+    const item = inventoryById.get(product.inventoryItemId);
+    if (!item) return null;
+    return { grams: item.stockQuantity, low: item.stockQuantity <= item.lowStockLevel, out: item.stockQuantity <= 0 };
+  }
+
+  const selectedCoffeeStock = selectedCoffee ? stockForCoffee(selectedCoffee) : null;
   const cartTotal = calculateCartTotal(cart);
   const registeredCustomer = customerChoice !== "walk_in" && customers.some((item) => item.id === customerChoice);
   const paidInputMinor = paidText.trim() === "" ? cartTotal : parseMajorToMinor(paidText);
@@ -280,6 +314,7 @@ export default function SalesPage({
             <div className="product-grid scrollable-grid">
               {filteredDrinks.map((product) => {
                 const inCartQuantity = drinkQuantities.get(product.id) ?? 0;
+                const stock = stockForDrink(product);
                 return (
                   <button
                     type="button"
@@ -294,6 +329,11 @@ export default function SalesPage({
                   >
                     <span className="product-category">{product.category}</span>
                     <strong>{product.name}</strong>
+                    {stock && (
+                      <span className={stock.out ? "product-stock out" : stock.low ? "product-stock low" : "product-stock"}>
+                        {stock.out ? "منتهي" : `متاح ${stock.units}`}
+                      </span>
+                    )}
                     <span className="product-foot">
                       <span className="product-price">{money(product.priceMinor)}</span>
                       <span className="product-add" aria-hidden="true">
@@ -312,7 +352,9 @@ export default function SalesPage({
           ) : (
             <>
               <div className="product-grid scrollable-grid">
-                {filteredCoffee.map((product) => (
+                {filteredCoffee.map((product) => {
+                  const stock = stockForCoffee(product);
+                  return (
                   <button
                     type="button"
                     className={selectedCoffeeId === product.id ? "product-button selected" : "product-button"}
@@ -321,12 +363,18 @@ export default function SalesPage({
                   >
                     <span className="product-category">{product.category}</span>
                     <strong>{product.name}</strong>
+                    {stock && (
+                      <span className={stock.out ? "product-stock out" : stock.low ? "product-stock low" : "product-stock"}>
+                        {stock.out ? "منتهي" : formatWeight(stock.grams)}
+                      </span>
+                    )}
                     <span className="product-foot">
                       <span className="product-price">{money(product.pricePerKiloMinor)}<small> / كجم</small></span>
                       <span className="product-add" aria-hidden="true">+</span>
                     </span>
                   </button>
-                ))}
+                  );
+                })}
                 {filteredCoffee.length === 0 && (
                   <p className="empty-state">
                     {loading ? "جارٍ تحميل المنتجات..." : "لا يوجد بن مطابق."}
@@ -341,6 +389,12 @@ export default function SalesPage({
                     ? `سعر الكيلو: ${money(selectedCoffee.pricePerKiloMinor)}`
                     : "اختر نوع البن ثم أدخل الوزن."}
                 </p>
+
+                {selectedCoffeeStock && (
+                  <p className={selectedCoffeeStock.out ? "weight-stock out" : selectedCoffeeStock.low ? "weight-stock low" : "weight-stock"}>
+                    المتوفر: {selectedCoffeeStock.out ? "منتهي" : formatWeight(selectedCoffeeStock.grams)}
+                  </p>
+                )}
 
                 <label>
                   الوزن بالجرام
@@ -366,6 +420,10 @@ export default function SalesPage({
                     <span>أدخل عدد جرامات صحيحًا أكبر من صفر.</span>
                   )}
                 </div>
+
+                {selectedCoffeeStock && validWeight && parsedWeight > selectedCoffeeStock.grams && (
+                  <p className="form-error weight-stock-warning">الوزن المطلوب أكبر من المتاح ({formatWeight(selectedCoffeeStock.grams)}).</p>
+                )}
 
                 <button type="button" className="primary-button" disabled={!selectedCoffee || !validWeight} onClick={addCoffee}>
                   إضافة للسلة
