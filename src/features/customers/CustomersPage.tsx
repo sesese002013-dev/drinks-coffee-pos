@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { formatMoney } from "../../lib/money";
+import AdminDeleteDialog from "../../components/AdminDeleteDialog";
+import CustomerStatement from "./CustomerStatement";
+import { backupErrorMessage } from "../backup/types";
+import {
+  deleteCustomer, deleteCustomerTransaction, findOrphanCustomerTransactions, loadCustomerAccounts, recordCustomerTransaction, removeOrphanCustomerTransactions, saveCustomer,
+  type CustomerAccount, type CustomerTransaction, type CustomerTransactionKind
+} from "./customersRepo";
+
+function parseMajorToMinor(value:string):number|null { const clean=value.trim(); if(!/^\d+(?:\.\d{1,2})?$/.test(clean))return null; const [major,minor=""]=clean.split("."); const result=Number(major)*100+Number(minor.padEnd(2,"0")); return Number.isSafeInteger(result)&&result>0?result:null; }
+function balanceLabel(value:number,currency:string):string{ if(value===0)return "مسدد"; const label=formatMoney(Math.abs(value),currency); return value>0?`مدين ${label}`:`رصيد دائن ${label}`; }
+
+export default function CustomersPage({currency="EGP",onNewInvoice=()=>undefined}:{currency?:string;onNewInvoice?:(customerId:string)=>void;}){
+ const [accounts,setAccounts]=useState<CustomerAccount[]>([]); const [orphanTransactions,setOrphanTransactions]=useState<CustomerTransaction[]>([]); const [cleanOrphansOpen,setCleanOrphansOpen]=useState(false); const [error,setError]=useState(""); const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false); const [showAdd,setShowAdd]=useState(false); const [quickCustomerId,setQuickCustomerId]=useState(""); const [quickAmount,setQuickAmount]=useState(""); const [quickNote,setQuickNote]=useState(""); const [form,setForm]=useState({name:"",phone:"",address:"",note:""});
+ const reload=useCallback(async()=>{try{const[nextAccounts,nextOrphans]=await Promise.all([loadCustomerAccounts(),findOrphanCustomerTransactions()]);setAccounts(nextAccounts);setOrphanTransactions(nextOrphans);setError("");}catch(caught){setError(backupErrorMessage(caught));}},[]); useEffect(()=>{void reload();},[reload]);
+ useEffect(()=>{const close=()=>{setShowAdd(false);};window.addEventListener("cafe-close-modals",close);return()=>window.removeEventListener("cafe-close-modals",close);},[]);
+ async function run(action:()=>Promise<unknown>,success:string):Promise<boolean>{setBusy(true);setError("");setMessage("");try{await action();await reload();setMessage(success);return true;}catch(caught){setError(backupErrorMessage(caught));return false;}finally{setBusy(false);}}
+ async function handleAdd(event:FormEvent){event.preventDefault();if(!form.name.trim())return; await run(()=>saveCustomer(form),"تم إضافة العميل.");setForm({name:"",phone:"",address:"",note:""});setShowAdd(false);}
+ const totalDueMinor=accounts.reduce((sum,account)=>sum + Math.max(0,account.balanceMinor),0);
+ const orphanBalanceMinor=orphanTransactions.reduce((sum,transaction)=>sum + (transaction.kind==="charge" ? transaction.amountMinor : -transaction.amountMinor),0);
+ const orphanAmountMinor=orphanTransactions.reduce((sum,transaction)=>sum + (transaction.amountMinor||0),0); const totalSignedBalanceMinor=accounts.reduce((sum,account)=>sum + account.balanceMinor,0); const quickAmountMinor=parseMajorToMinor(quickAmount);
+ async function quickCollect(){if(!quickCustomerId||!quickAmountMinor)return;await run(()=>recordCustomerTransaction({customerId:quickCustomerId,kind:"payment",amountMinor:quickAmountMinor,note:quickNote}),"تم تسجيل التحصيل وتحديث رصيد العميل.");setQuickAmount("");setQuickNote("");}
+  return <section className="ledger-page customers-page" aria-labelledby="customers-title">
+  <div className="page-heading"><div><span className="role-badge">عملاء وحسابات</span><h2 id="customers-title">العملاء ومديونياتهم</h2><p>إدارة العملاء، الفواتير/الذمم، التحصيلات، المدفوعات، والرصيد الواضح لكل عميل.</p></div></div>
+  <div className="ledger-overview"><button type="button" className="primary-button add-ledger-button" onClick={()=>setShowAdd(true)} disabled={busy}>إضافة عميل</button><div className="ledger-total-banner"><strong>إجمالي المديونية المستحقة حاليًا</strong><span>{formatMoney(totalDueMinor,currency)}</span><small>الرصيد الموقع لجميع الحسابات: {formatMoney(totalSignedBalanceMinor,currency)}</small></div></div>
+  {orphanTransactions.length>0&&<section className="backup-warning orphan-ledger-warning" role="alert">
+  <strong>يوجد {orphanTransactions.length} حركة يتيمة بدون عميل صالح.</strong>
+  <p>إجمالي المبالغ {formatMoney(orphanAmountMinor,currency)} · الرصيد اليتيم {formatMoney(orphanBalanceMinor,currency)}. المبالغ غير مرتبطة بعميل موجود ولن تُحسب في حساب عميل.</p>
+  <ul>{orphanTransactions.map(transaction=><li key={transaction.id}><strong>{transaction.kind==="charge"?"مديونية":"تحصيل"}</strong> {formatMoney(transaction.amountMinor,currency)} · customerId={transaction.customerId||"(فارغ)"}{transaction.invoiceId?` · invoiceId=${transaction.invoiceId}`:""}{transaction.note?` · ${transaction.note}`:""}</li>)}</ul>
+  <button type="button" className="danger-button" onClick={()=>setCleanOrphansOpen(true)} disabled={busy}>تنظيف الحركات اليتيمة</button>
+</section>}
+
+  {showAdd&&<form className="ledger-form customer-form" onSubmit={(event)=>void handleAdd(event)}>
+   <h3>إضافة عميل</h3>
+   <label>الاسم<input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required maxLength={120}/></label>
+   <label>الهاتف<input type="tel" dir="ltr" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} maxLength={50}/></label>
+   <label>العنوان<input value={form.address} onChange={e=>setForm({...form,address:e.target.value})} maxLength={300}/></label>
+   <label>ملاحظات<input value={form.note} onChange={e=>setForm({...form,note:e.target.value})} maxLength={300}/></label>
+   <div className="ledger-form-actions"><button type="submit" className="primary-button" disabled={busy}>حفظ عميل</button><button type="button" className="secondary-button" onClick={()=>setShowAdd(false)} disabled={busy}>إلغاء</button></div>
+  </form>}
+  {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}
+  {accounts.length===0?<p className="empty-state">لا يوجد عملاء مسجلون. يمكن البيع لزبون عابر أو إضافة عميل.</p>:<div className="ledger-grid">{accounts.map(account=><CustomerCard key={account.id} account={account} currency={currency} busy={busy} run={run} onNewInvoice={onNewInvoice}/>)}</div>}
+  {cleanOrphansOpen&&<AdminDeleteDialog title="تنظيف حركات العميل اليتيمة" description={`سيتم حذف ${orphanTransactions.length} حركة غير مرتبطة بعميل موجود.`} onCancel={()=>setCleanOrphansOpen(false)} disabled={busy} onConfirm={async(adminPin)=>{if(await run(()=>removeOrphanCustomerTransactions(adminPin),"تم تنظيف الحركات اليتيمة."))setCleanOrphansOpen(false);}}/>}
+</section>;
+}
+
+function CustomerCard({account,currency,busy,run,onNewInvoice}:{account:CustomerAccount;currency:string;busy:boolean;run:(action:()=>Promise<unknown>,success:string)=>Promise<boolean>;onNewInvoice:(customerId:string)=>void;}){
+ const [editing,setEditing]=useState(false); const [statementOpen,setStatementOpen]=useState(false); const [collectOpen,setCollectOpen]=useState(false); const [collectAmount,setCollectAmount]=useState("0.00"); const [collectNote,setCollectNote]=useState(""); const [deleteCustomerOpen,setDeleteCustomerOpen]=useState(false); const [deleteTransactionId,setDeleteTransactionId]=useState("");
+ useEffect(()=>{const close=()=>{setDeleteCustomerOpen(false);setDeleteTransactionId("");setEditing(false);setCollectOpen(false);setStatementOpen(false);setCollectAmount("");setCollectNote("");setKind("payment");};window.addEventListener("cafe-close-modals",close);return()=>window.removeEventListener("cafe-close-modals",close);},[]); const [name,setName]=useState(account.name); const [phone,setPhone]=useState(account.phone); const [address,setAddress]=useState(account.address); const [note,setNote]=useState(account.note); const [kind,setKind]=useState<CustomerTransactionKind>("payment"); const outstandingMinor=Math.max(0,account.balanceMinor); const collectAmountMinor=parseMajorToMinor(collectAmount);
+ async function saveEdit(){await run(()=>saveCustomer({id:account.id,name,phone,address,note}),"تم تعديل العميل.");setEditing(false);}
+ function openCollect(){if(outstandingMinor===0){setKind("charge");setCollectAmount("");}else{setKind("payment");setCollectAmount((outstandingMinor/100).toFixed(2));}setCollectNote("");setCollectOpen(true);}
+ function closeCollect(){setCollectOpen(false);setCollectAmount("");setCollectNote("");setKind("payment");}
+ async function collect(){if(!collectAmountMinor)return;const isPayment=kind==="payment";if(await run(()=>recordCustomerTransaction({customerId:account.id,kind,amountMinor:collectAmountMinor,note:collectNote}),isPayment?"تم تسجيل التحصيل وتحديث رصيد العميل.":"تم تسجيل مديونية على العميل."))closeCollect();}
+ return <article className="ledger-card customer-card customer-row" aria-label={`حساب ${account.name}`}>
+  <div className="ledger-card-heading customer-row-heading"><div><h3 className="customer-name"><button type="button" className="customer-name-button" onClick={()=>setStatementOpen(open=>!open)} aria-expanded={statementOpen}>{account.name}</button></h3><small dir="ltr">{account.phone||"بدون هاتف"}</small></div><strong className={Math.max(0,account.balanceMinor)>0?"ledger-positive customer-owed":"ledger-zero customer-owed"}>المديونية المستحقة {formatMoney(Math.max(0,account.balanceMinor),currency)}</strong></div>
+  {account.address&&<p className="ledger-muted">{account.address}</p>}{account.note&&<p className="ledger-muted">{account.note}</p>}
+  {statementOpen&&<CustomerStatement account={account} currency={currency} onCollect={openCollect} onNewInvoice={onNewInvoice} onClose={()=>{setStatementOpen(false);closeCollect();}} onDeleteTransaction={setDeleteTransactionId}>
+   {collectOpen&&<form className="ledger-inline-form customer-collect-panel" onSubmit={(event)=>{event.preventDefault();void collect();}}><h4>تسجيل عملية — {account.name}</h4><label>النوع<select value={kind} onChange={e=>setKind(e.target.value as CustomerTransactionKind)} disabled={busy}><option value="payment">تحصيل / دفعة من العميل</option><option value="charge">فاتورة / مديونية على العميل</option></select></label><p className="restore-safety-note">المديونية المستحقة حاليًا: <strong>{formatMoney(Math.max(0,account.balanceMinor),currency)}</strong></p><label>المبلغ<input type="number" min="0.01" max={kind==="payment"?((Math.max(0,account.balanceMinor)/100).toFixed(2)):undefined} step="0.01" inputMode="decimal" value={collectAmount} onChange={e=>setCollectAmount(e.target.value)} required disabled={busy}/></label><label>ملاحظة<input value={collectNote} onChange={e=>setCollectNote(e.target.value)} maxLength={300} disabled={busy}/></label><div className="ledger-actions"><button type="submit" className="primary-button" disabled={busy||!collectAmountMinor}>{kind==="payment"?"تسجيل تحصيل":"تسجيل مديونية"}</button><button type="button" className="secondary-button" onClick={closeCollect} disabled={busy}>إلغاء</button></div></form>}
+  </CustomerStatement>}
+  <dl className="ledger-summary"><div><dt>الفواتير / الذمم</dt><dd>{formatMoney(account.chargesMinor,currency)}</dd></div><div><dt>التحصيلات / المدفوعات</dt><dd>{formatMoney(account.paymentsMinor,currency)}</dd></div><div><dt>الرصيد النهائي</dt><dd>{formatMoney(account.balanceMinor,currency)}</dd></div></dl>
+  <div className="customer-actions ledger-actions"><button type="button" className="secondary-button customer-action-button customer-statement-button" onClick={()=>{setStatementOpen(open=>!open);closeCollect();}} aria-expanded={statementOpen} disabled={busy}>{statementOpen?"إغلاق الكشف":"كشف حساب"}</button><button type="button" className="secondary-button customer-action-button customer-edit-button" onClick={()=>setEditing(!editing)} disabled={busy}>{editing?"إلغاء التعديل":"تعديل العميل"}</button><button type="button" className="danger-button customer-action-button customer-delete-button" onClick={()=>setDeleteCustomerOpen(true)} disabled={busy}>حذف العميل</button></div>
+  {editing&&<div className="ledger-inline-form"><label>الاسم<input value={name} onChange={e=>setName(e.target.value)}/></label><label>الهاتف<input value={phone} onChange={e=>setPhone(e.target.value)}/></label><label>العنوان<input value={address} onChange={e=>setAddress(e.target.value)}/></label><label>ملاحظات<input value={note} onChange={e=>setNote(e.target.value)}/></label><button type="button" className="primary-button" onClick={()=>void saveEdit()} disabled={busy||!name.trim()}>حفظ التعديل</button></div>}
+ {deleteCustomerOpen&&<AdminDeleteDialog title={`حذف العميل «${account.name}»`} description="سيُرفض الحذف إن وُجدت حركات أو فواتير مرتبطة." onCancel={()=>setDeleteCustomerOpen(false)} disabled={busy} onConfirm={async(adminPin)=>{if(await run(()=>deleteCustomer(account.id,adminPin),"تم حذف العميل."))setDeleteCustomerOpen(false);}}/>}
+ {deleteTransactionId&&<AdminDeleteDialog title="حذف حركة عميل" onCancel={()=>setDeleteTransactionId("")} disabled={busy} onConfirm={async(adminPin)=>{if(await run(()=>deleteCustomerTransaction(deleteTransactionId,adminPin),"تم حذف الحركة."))setDeleteTransactionId("");}}/>}
+ </article>;
+}

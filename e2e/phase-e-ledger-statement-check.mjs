@@ -1,0 +1,73 @@
+import { chromium } from "playwright";
+import { loginAsManager } from "./login-helper.mjs";
+const baseUrl = process.env.BASE_URL || "http://127.0.0.1:5174";
+function assert(condition, message) { if (!condition) throw new Error(message); }
+const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chromium" });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (error) => errors.push(error.message));
+await page.goto(baseUrl, { waitUntil: "networkidle" });
+await page.waitForTimeout(500);
+await loginAsManager(page);
+await page.evaluate(async () => {
+  const customers = await import("/src/features/customers/customersRepo.ts");
+  const suppliers = await import("/src/features/suppliers/suppliersRepo.ts");
+  const customer = await customers.saveCustomer({ id: "stmt-customer", name: "عميل كشف الحساب", phone: "0100" });
+  await customers.recordCustomerTransaction({ customerId: customer.id, kind: "charge", amountMinor: 12000, note: "ذمة افتتاحية" });
+  await customers.recordCustomerTransaction({ customerId: customer.id, kind: "payment", amountMinor: 4500, note: "تحصيل جزئي" });
+  const supplier = await suppliers.saveSupplier({ id: "stmt-supplier", name: "مورد كشف الحساب", phone: "0200" });
+  await suppliers.recordSupplierTransaction({ supplierId: supplier.id, kind: "charge", amountMinor: 9000, note: "مستحقات افتتاحية" });
+  await suppliers.recordSupplierTransaction({ supplierId: supplier.id, kind: "payment", amountMinor: 3000, note: "دفعة جزئية" });
+});
+async function openPage(name) {
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.waitForTimeout(400);
+}
+async function inspectStatement(card, expectedActions) {
+  assert(await card.locator(".ledger-statement").count() === 0, "statement auto-opened");
+  await card.getByRole("button", { name: "كشف حساب", exact: true }).click();
+  const statement = card.locator(".ledger-statement");
+  await statement.waitFor();
+  assert(await statement.locator(".ledger-statement-summary > div").count() === 3, "summary is not 3 cards");
+  const summary = await statement.locator(".ledger-statement-summary").innerText();
+  assert(summary.includes("الإجمالي") && summary.includes("المدفوع / المحصّل") && summary.includes("المتبقي الحالي"), "summary labels missing");
+  const headers = await statement.locator("thead th").allInnerTexts();
+  assert(headers.length === 4 && headers[0].includes("التاريخ") && headers[1].includes("البيان") && headers[2].includes("القيمة") && headers[3].includes("الرصيد"), "table headers wrong: " + headers.join("|"));
+  const rows = statement.locator("tbody tr");
+  assert(await rows.count() === 2, "movement rows wrong");
+  assert(await rows.nth(0).getAttribute("class") === "is-charge", "charge row not marked");
+  assert(await rows.nth(1).getAttribute("class") === "is-payment", "payment row not marked");
+  const actions = statement.locator(".ledger-statement-actions .ledger-statement-action");
+  const labels = await actions.allInnerTexts();
+  for (const label of expectedActions) assert(labels.includes(label), "missing action " + label);
+  const heights = await actions.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
+  assert(new Set(heights).size === 1, "action button heights differ: " + heights.join(","));
+  const widths = await actions.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().width)));
+  assert(Math.max(...widths) - Math.min(...widths) <= 2, "action button widths differ: " + widths.join(","));
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 1, "page overflows horizontally: " + overflow);
+  return statement;
+}
+await openPage("العملاء");
+const customerCard = page.locator(".customer-card").filter({ hasText: "عميل كشف الحساب" });
+await customerCard.waitFor();
+let statement = await inspectStatement(customerCard, ["تحصيل", "فاتورة جديدة", "إغلاق"]);
+assert((await statement.innerText()).includes("120.00") && (await statement.innerText()).includes("45.00") && (await statement.innerText()).includes("75.00"), "customer amounts wrong");
+await statement.getByRole("button", { name: "إغلاق", exact: true }).click();
+assert(await customerCard.locator(".ledger-statement").count() === 0, "customer statement did not close");
+await openPage("الموردون");
+const supplierCard = page.locator(".supplier-row").filter({ hasText: "مورد كشف الحساب" });
+await supplierCard.waitFor();
+statement = await inspectStatement(supplierCard, ["تسجيل دفعة", "إضافة مستحقات", "إغلاق"]);
+assert((await statement.innerText()).includes("90.00") && (await statement.innerText()).includes("30.00") && (await statement.innerText()).includes("60.00"), "supplier amounts wrong");
+await statement.getByRole("button", { name: "تسجيل دفعة", exact: true }).click();
+await supplierCard.locator(".supplier-payment-panel").waitFor();
+await statement.getByRole("button", { name: "إغلاق", exact: true }).click();
+assert(await supplierCard.locator(".supplier-payment-panel").count() === 0, "payment form not closed with statement");
+await page.setViewportSize({ width: 768, height: 1024 });
+await page.waitForTimeout(200);
+assert(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, "tablet overflow");
+assert(errors.length === 0, "page errors: " + JSON.stringify(errors));
+await browser.close();
+console.log(JSON.stringify({ customerStatement: true, supplierStatement: true, summary3: true, alignedTable: true, uniformActions: true, closesCleanly: true, mobileNoOverflow: true, tabletNoOverflow: true }, null, 2));

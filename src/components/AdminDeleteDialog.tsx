@@ -1,0 +1,11 @@
+import { useEffect, useState } from "react";
+import { canBypassAdminDeletePin } from "../features/users/deleteAuthorization";
+
+export default function AdminDeleteDialog({title,description,confirmLabel="تأكيد الحذف",onConfirm,onCancel,disabled=false}:{title:string;description?:string;confirmLabel?:string;onConfirm:(adminPin?:string)=>void | Promise<void>;onCancel:()=>void;disabled?:boolean;}){
+ const[adminPin,setAdminPin]=useState("");const[needsAdmin,setNeedsAdmin]=useState(true);const[checking,setChecking]=useState(true);useEffect(()=>{let active=true;canBypassAdminDeletePin().then((can)=>{if(active){setNeedsAdmin(!can);setChecking(false);}}).catch(()=>{if(active){setNeedsAdmin(true);setChecking(false);}});return()=>{active=false;};},[]);
+ return <div className="restore-overlay admin-delete-overlay" role="presentation"><section className="restore-dialog admin-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-delete-title"><div className="restore-heading"><div><span className="restore-chip">تأكيد حذف</span><h3 id="admin-delete-title">{title}</h3>{description&&<p>{description}</p>}</div><button type="button" className="restore-close" onClick={onCancel} disabled={disabled}>×</button></div>
+ <div className="restore-danger"><strong>هل أنت متأكد؟</strong><p>سيتم حذف هذا السجل/العنصر، وأي تأثير مرتبط سيُعاد ضبطه حيثما ينطبق. سيُسجّل العملية إن وُجد سجل نشاط.</p></div>
+ {!checking&&needsAdmin&&<label className="admin-delete-password">رمز / باسوورد الأدمن<input type="password" value={adminPin} onChange={event=>setAdminPin(event.target.value)} autoComplete="off" autoFocus placeholder="أدخل رمز الأدمن" disabled={disabled}/></label>}
+ {checking&&<p className="field-help">جارٍ التحقق من الصلاحية...</p>}{!checking&&!needsAdmin&&<p className="field-help">أنت أدمن / مدير؛ التأكيد الحالي يكفي.</p>}
+ <div className="restore-actions"><button type="button" className="danger-button restore-confirm" onClick={()=>void onConfirm(needsAdmin?adminPin:undefined)} disabled={disabled||checking||(needsAdmin&&!adminPin.trim())}>{confirmLabel}</button><button type="button" className="secondary-button" onClick={onCancel} disabled={disabled}>إلغاء</button></div></section></div>;
+}

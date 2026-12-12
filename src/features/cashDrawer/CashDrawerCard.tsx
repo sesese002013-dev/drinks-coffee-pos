@@ -1,0 +1,36 @@
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { formatMoney } from "../../lib/money";
+import { backupErrorMessage } from "../backup/types";
+import { confirmCashDrawerReceiptSimple,getCashDrawerSnapshot,type CashDrawerSnapshot,type SimpleCashDrawerReceipt } from "./cashDrawerRepo";
+
+function parseMajorToMinor(value:string):number|null{const clean=value.trim();if(!/^\d+(?:\.\d{1,2})?$/.test(clean))return null;const[major,minor=""]=clean.split(".");const result=Number(major)*100+Number(minor.padEnd(2,"0"));return Number.isSafeInteger(result)&&result>=0?result:null;}
+function major(value:number):string{return(value/100).toFixed(2);}
+function matchLabel(status:string):string{return status==="matched"?"مطابق":"يوجد فرق";}
+
+function CashDrawerDialog({onClose,currency="EGP",userName=""}:{onClose:()=>void;currency?:string;userName?:string}){
+ const[snapshot,setSnapshot]=useState<CashDrawerSnapshot|null>(null);const[cashActualText,setCashActualText]=useState("0.00");const[transfersActualText,setTransfersActualText]=useState("0.00");const[note,setNote]=useState("");const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[result,setResult]=useState<SimpleCashDrawerReceipt|null>(null);
+ async function load(){setLoading(true);setError("");try{const next=await getCashDrawerSnapshot();setSnapshot(next);const transfersRecorded=next.recorded.vodafone_cash+next.recorded.insta_pay+(next.recorded.other??0);setCashActualText(major(next.recorded.cash));setTransfersActualText(major(transfersRecorded));}catch(caught){setError(backupErrorMessage(caught));}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[]);
+ const review=useMemo(()=>{const recorded=snapshot?.recorded??{cash:0,vodafone_cash:0,insta_pay:0,other:0};const cashRecordedMinor=recorded.cash;const transfersRecordedMinor=recorded.vodafone_cash+recorded.insta_pay+(recorded.other??0);const cashActualMinor=parseMajorToMinor(cashActualText);const transfersActualMinor=parseMajorToMinor(transfersActualText);const valid=cashActualMinor!==null&&transfersActualMinor!==null;const cashDifferenceMinor=valid?cashActualMinor!-cashRecordedMinor:0;const transfersDifferenceMinor=valid?transfersActualMinor!-transfersRecordedMinor:0;const totalRecordedMinor=cashRecordedMinor+transfersRecordedMinor;const totalActualMinor=valid?cashActualMinor!+transfersActualMinor!:0;const totalDifferenceMinor=valid?totalActualMinor-totalRecordedMinor:0;const matchStatus=valid&&cashDifferenceMinor===0&&transfersDifferenceMinor===0?"matched":"mismatch";return{cashRecordedMinor,transfersRecordedMinor,cashActualMinor,transfersActualMinor,cashDifferenceMinor,transfersDifferenceMinor,totalRecordedMinor,totalActualMinor,totalDifferenceMinor,matchStatus,valid,mismatch:valid&&matchStatus==="mismatch"};},[snapshot,cashActualText,transfersActualText]);
+
+ async function confirm(){if(!review.valid||busy)return;setBusy(true);setError("");try{const receipt=await confirmCashDrawerReceiptSimple({cashActualMinor:review.cashActualMinor!,transfersActualMinor:review.transfersActualMinor!,note});setResult(receipt);await load();setResult(receipt);}catch(caught){setError(backupErrorMessage(caught));}finally{setBusy(false);}}
+ const fmt=(value:number)=>formatMoney(value,currency);const diffClass=(value:number)=>value===0?"matched":"mismatch";
+
+ const overlay = <div className="restore-overlay cash-drawer-overlay" role="presentation"><section className="restore-dialog cash-drawer-dialog cash-drawer-simple-dialog" role="dialog" aria-modal="true" aria-labelledby="cash-drawer-title"><div className="restore-heading"><div><span className="restore-chip">استلام الدرج</span><h3 id="cash-drawer-title">تأكيد استلام الدرج</h3><p>راجع المسجل والفعلي.</p></div><button type="button" className="restore-close" onClick={onClose} disabled={busy}>×</button></div>
+ {error&&<p className="form-error" role="alert">{error}</p>}{loading?<p className="restore-empty">جارٍ تحميل الدرج...</p>:<>
+  <div className="cash-drawer-user"><span>{userName}</span><span>{new Date().toLocaleTimeString("ar-u-nu-latn")}</span></div>
+  <div className="cash-drawer-simple-grid">
+   <article className={`cash-drawer-simple-card ${review.cashDifferenceMinor===0?"matched":"mismatch"}`} aria-label="النقدي في الدرج"><h4>النقدي في الدرج</h4><label>المسجل<input readOnly value={fmt(review.cashRecordedMinor)}/></label><label>الفعلي<input type="number" min="0" step="0.01" inputMode="decimal" value={cashActualText} onChange={e=>setCashActualText(e.target.value)} aria-label="النقدي في الدرج الفعلي" disabled={busy}/></label><small className={diffClass(review.cashDifferenceMinor)}>الفرق {fmt(review.cashDifferenceMinor)}</small></article>
+   <article className={`cash-drawer-simple-card ${review.transfersDifferenceMinor===0?"matched":"mismatch"}`} aria-label="التحويلات"><h4>التحويلات</h4><p className="cash-drawer-transfer-note">إنستا باي + فودافون كاش + غيرها</p><label>المسجل<input readOnly value={fmt(review.transfersRecordedMinor)}/></label><label>الفعلي<input type="number" min="0" step="0.01" inputMode="decimal" value={transfersActualText} onChange={e=>setTransfersActualText(e.target.value)} aria-label="التحويلات الفعلية" disabled={busy}/></label><small className={diffClass(review.transfersDifferenceMinor)}>الفرق {fmt(review.transfersDifferenceMinor)}</small></article>
+  </div>
+  <div className="cash-drawer-summary"><span>الإجمالي {fmt(review.totalRecordedMinor)}</span><span>الفرق <strong className={diffClass(review.totalDifferenceMinor)}>{fmt(review.totalDifferenceMinor)}</strong></span><span className={`cash-drawer-match ${review.matchStatus}`}>{review.valid?matchLabel(review.matchStatus):"أكمل القيم"}</span></div>
+  <small className="cash-drawer-formula-note">المسجل هنا = المدفوع/المحصل فعليًا فقط. الباقي غير المدفوع يبقى مديونية على العملاء ولا يدخل رصيد الدرج.</small>
+  {review.mismatch&&<input className="cash-drawer-note cash-drawer-global-note" value={note} onChange={e=>setNote(e.target.value)} placeholder="ملاحظة عند وجود فرق" maxLength={500} disabled={busy}/>}
+  <div className="restore-actions"><button type="button" className="primary-button" onClick={()=>void confirm()} disabled={busy||!review.valid||!snapshot}>{busy?"جارٍ التسجيل...":"OK / تأكيد استلام الدرج"}</button><button type="button" className="secondary-button" onClick={onClose} disabled={busy}>إلغاء</button></div>
+  {result&&<small className="cash-drawer-last-receipt"><strong>تم:</strong> {result.confirmedByName} · {matchLabel(result.matchStatus)}</small>}
+ </>}</section></div>;
+ return typeof document === "undefined" ? overlay : createPortal(overlay, document.body);
+}
+
+export default function CashDrawerCard({currency="EGP",userName=""}:{currency?:string;userName?:string}){const[open,setOpen]=useState(false);return<><button type="button" className="nav-button cash-drawer-open-button" onClick={()=>{ window.dispatchEvent(new CustomEvent("cafe-close-modals")); setOpen(true); }} title="فتح الدرج بالنقدي والتحويلات" aria-label="الدرج"><span aria-hidden="true">🧾</span><span className="nav-label">الدرج</span></button>{open&&<CashDrawerDialog onClose={()=>setOpen(false)} currency={currency} userName={userName}/>}</>;}
