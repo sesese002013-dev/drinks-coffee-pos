@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import SalesPage from "./features/sales/SalesPage";
 import CustomersPage from "./features/customers/CustomersPage";
 import SuppliersPage from "./features/suppliers/SuppliersPage";
+import ExpensesPage from "./features/expenses/ExpensesPage";
 import StoreSettingsPage from "./features/settings/StoreSettingsPage";
 import ProductsPage from "./features/catalog/ProductsPage";
 import RecipesPage from "./features/catalog/RecipesPage";
@@ -34,6 +35,7 @@ export type RouteId =
   | "inventory"
   | "customers"
   | "suppliers"
+  | "expenses"
   | "invoices"
   | "reports"
   | "audit"
@@ -54,6 +56,7 @@ const routes: Route[] = [
   { id: "inventory", label: "المخزون", description: "الأرصدة والحركات وتنبيهات النقص" },
   { id: "customers", label: "العملاء", description: "إدارة العملاء والمديونيات والتحصيلات" },
   { id: "suppliers", label: "الموردون", description: "إدارة الموردين والمستحقات والمدفوعات" },
+  { id: "expenses", label: "المصروفات", description: "تسجيل المصروفات وأوجه الصرف" },
   { id: "reports", label: "التقارير", description: "المبيعات والفواتير والمخزون" },
   { id: "users", label: "المستخدمون", description: "المدير والكاشير والصلاحيات" },
   { id: "settings", label: "إعدادات الكافيه", description: "اسم الكافيه والشعار وبيانات الفاتورة والإيصال" }
@@ -265,11 +268,13 @@ export default function App() {
               onChanged={reloadCatalog}
             />
           ) : activeRoute === "inventory" ? (
-            <InventoryPage catalog={catalog} onChanged={reloadCatalog} />
+            <InventoryPage catalog={catalog} onChanged={reloadCatalog} currency={storeSettings.currency} />
           ) : activeRoute === "customers" ? (
             <CustomersPage currency={storeSettings.currency} onNewInvoice={(customerId)=>{ setSalesCustomerId(customerId); setActiveRoute("sales"); }} />
           ) : activeRoute === "suppliers" ? (
             <SuppliersPage currency={storeSettings.currency} />
+          ) : activeRoute === "expenses" ? (
+            <ExpensesPage currency={storeSettings.currency} />
           ) : activeRoute === "invoices" ? (
             <InvoicesPage settings={storeSettings} showTotals={true} isManager={isManager} />
           ) : activeRoute === "reports" ? (

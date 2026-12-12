@@ -35,6 +35,13 @@ await page.waitForTimeout(400);
 assert(await page.locator(".supplier-card").count() === 3, "expected 3 demo suppliers");
 assert((await page.locator(".supplier-list").innerText()).includes("مورد البن العربي"), "demo supplier missing");
 
+// 3ب) المصروفات التجريبية مع تمييز مصروف الدرج.
+await page.getByRole("button", { name: "المصروفات", exact: true }).click();
+await page.waitForTimeout(500);
+assert(await page.locator(".expense-row").count() === 6, "expected 6 demo expenses");
+assert((await page.locator(".expense-row").first().innerText()).length > 0, "demo expense row empty");
+assert((await page.locator(".catalog-list").first().innerText()).includes("من الدرج"), "demo drawer expense missing");
+
 // 4) الدرج: الرصيد المسجل من الفواتير + آخر استلام.
 await page.getByRole("button", { name: "البيع", exact: true }).click();
 await page.waitForTimeout(300);

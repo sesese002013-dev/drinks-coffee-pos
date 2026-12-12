@@ -103,16 +103,18 @@ export async function saveInventoryItem(input: InventoryInput): Promise<string> 
   const stockQuantity = assertWholeNumber(input.stockQuantity, "الرصيد", 0);
   const lowStockLevel = assertWholeNumber(input.lowStockLevel, "حد التنبيه", 0);
   const id = input.id ?? newId("inv");
+  const existing = input.id ? await db.inventoryItems.get(input.id) : undefined;
 
-  if (input.id) {
-    const existing = await db.inventoryItems.get(input.id);
-    if (!existing) throw new Error("الخامة غير موجودة");
-    if (existing.baseUnit !== baseUnit && (await countInventoryUsage(input.id)) > 0) {
-      throw new Error("لا يمكن تغيير وحدة خامة مستخدمة في وصفة أو بن بالوزن");
-    }
+  if (input.id && !existing) throw new Error("الخامة غير موجودة");
+  if (existing && existing.baseUnit !== baseUnit && (await countInventoryUsage(input.id!)) > 0) {
+    throw new Error("لا يمكن تغيير وحدة خامة مستخدمة في وصفة أو بن بالوزن");
   }
+  const costPerUnitMinor =
+    input.costPerUnitMinor === undefined
+      ? existing?.costPerUnitMinor ?? 0
+      : assertWholeNumber(input.costPerUnitMinor, "تكلفة الوحدة", 0);
 
-  const item: InventoryItem = { id, name, baseUnit, stockQuantity, lowStockLevel, updatedAt: Date.now() };
+  const item: InventoryItem = { id, name, baseUnit, stockQuantity, lowStockLevel, costPerUnitMinor, updatedAt: Date.now() };
   await db.inventoryItems.put(item);
   await logAudit("inventory", `${input.id ? "عدّل" : "أضاف"} خامة «${name}» — الرصيد ${stockQuantity}`);
   await markLocalChange();

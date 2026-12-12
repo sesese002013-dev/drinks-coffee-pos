@@ -17,7 +17,8 @@
       "baseUnit": "g",
       "stockQuantity": 1928,
       "lowStockLevel": 300,
-      "updatedAt": 1797005826912
+      "updatedAt": 1797005826912,
+      "costPerUnitMinor": 8
     },
     {
       "id": "coffee-blend",
@@ -25,7 +26,8 @@
       "baseUnit": "g",
       "stockQuantity": 1500,
       "lowStockLevel": 250,
-      "updatedAt": 1796930484839
+      "updatedAt": 1796930484839,
+      "costPerUnitMinor": 8
     },
     {
       "id": "coffee-ethiopia",
@@ -33,7 +35,8 @@
       "baseUnit": "g",
       "stockQuantity": 1200,
       "lowStockLevel": 200,
-      "updatedAt": 1796930484839
+      "updatedAt": 1796930484839,
+      "costPerUnitMinor": 10
     },
     {
       "id": "coffee-turkish",
@@ -41,7 +44,8 @@
       "baseUnit": "g",
       "stockQuantity": 1200,
       "lowStockLevel": 200,
-      "updatedAt": 1796930484839
+      "updatedAt": 1796930484839,
+      "costPerUnitMinor": 10
     },
     {
       "id": "coffee-yemeni",
@@ -49,7 +53,8 @@
       "baseUnit": "g",
       "stockQuantity": 900,
       "lowStockLevel": 200,
-      "updatedAt": 1796930484839
+      "updatedAt": 1796930484839,
+      "costPerUnitMinor": 12
     },
     {
       "id": "paper-cup",
@@ -57,7 +62,8 @@
       "baseUnit": "piece",
       "stockQuantity": 229,
       "lowStockLevel": 40,
-      "updatedAt": 1797005826941
+      "updatedAt": 1797005826941,
+      "costPerUnitMinor": 100
     },
     {
       "id": "sugar",
@@ -65,7 +71,8 @@
       "baseUnit": "g",
       "stockQuantity": 1415,
       "lowStockLevel": 250,
-      "updatedAt": 1797005826934
+      "updatedAt": 1797005826934,
+      "costPerUnitMinor": 3
     },
     {
       "id": "tea",
@@ -73,7 +80,8 @@
       "baseUnit": "g",
       "stockQuantity": 788,
       "lowStockLevel": 150,
-      "updatedAt": 1797004615499
+      "updatedAt": 1797004615499,
+      "costPerUnitMinor": 25
     }
   ],
   "drinks": [

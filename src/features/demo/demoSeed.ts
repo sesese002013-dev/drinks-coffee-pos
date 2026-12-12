@@ -11,6 +11,8 @@ import {
 } from "../cashDrawer/cashDrawerRepo";
 import type { InventoryItem, StoredCoffeeWeightProduct, StoredDrinkProduct } from "../catalog/types";
 import type { Invoice } from "../invoices/types";
+import { DEFAULT_EXPENSE_CATEGORY_NAMES, EXPENSE_CATEGORIES_META_KEY, EXPENSES_META_KEY } from "../expenses/expensesRepo";
+import type { Expense, ExpenseCategory } from "../expenses/types";
 
 /**
  * معاينة تجريبية للعميل: تُفعّل فقط عند بناء التطبيق بـ VITE_DEMO_MODE=true.
@@ -20,7 +22,7 @@ import type { Invoice } from "../invoices/types";
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
 const DEMO_SEED_KEY = "demo-preview-seed";
-const DEMO_SEED_VERSION = "2";
+const DEMO_SEED_VERSION = "3";
 const INVOICE_COUNTER_KEY = "invoice-counter";
 const CATALOG_SEED_KEY = "catalog-seed";
 const STORE_SETTINGS_ID = "store";
@@ -113,6 +115,23 @@ export async function seedDemoPreviewOnce(): Promise<void> {
   }));
   const supplierLedger = supplierTransactions(now);
 
+  const expenseCategories: ExpenseCategory[] = DEFAULT_EXPENSE_CATEGORY_NAMES.map((name, index) => ({
+    id: `expense-cat-${index + 1}`,
+    name,
+    active: true,
+    createdAt: now,
+    updatedAt: now
+  }));
+  const categoryId = (name: string) => expenseCategories.find((category) => category.name === name)?.id ?? expenseCategories[0].id;
+  const demoExpenses: Expense[] = [
+    { id: "demo-expense-1", categoryId: categoryId("إيجار"), categoryName: "إيجار", amountMinor: 500000, spentAt: now - 20 * DAY, source: "safe", note: "إيجار المحل الشهري", createdByName: "المدير", createdAt: now - 20 * DAY },
+    { id: "demo-expense-2", categoryId: categoryId("كهرباء"), categoryName: "كهرباء", amountMinor: 120000, spentAt: now - 12 * DAY, source: "safe", note: "فاتورة الكهرباء", createdByName: "المدير", createdAt: now - 12 * DAY },
+    { id: "demo-expense-3", categoryId: categoryId("خامات"), categoryName: "خامات", amountMinor: 85000, spentAt: now - 5 * DAY, source: "drawer", note: "شراء أكواب وسكر", createdByName: "المدير", createdAt: now - 5 * DAY },
+    { id: "demo-expense-4", categoryId: categoryId("نظافة"), categoryName: "نظافة", amountMinor: 15000, spentAt: now - 2 * DAY, source: "drawer", note: "مستلزمات نظافة", createdByName: "المدير", createdAt: now - 2 * DAY },
+    { id: "demo-expense-5", categoryId: categoryId("رواتب"), categoryName: "رواتب", amountMinor: 300000, spentAt: now - 8 * DAY, source: "safe", note: "رواتب الفريق", createdByName: "المدير", createdAt: now - 8 * DAY },
+    { id: "demo-expense-6", categoryId: categoryId("متفرقات"), categoryName: "متفرقات", amountMinor: 2500, spentAt: now, source: "drawer", note: "مصاريف صغيرة", createdByName: "المدير", createdAt: now }
+  ];
+
   await db.transaction(
     "rw",
     [db.storeSettings, db.inventoryItems, db.drinkProducts, db.coffeeWeightProducts, db.invoices, db.appMeta],
@@ -146,6 +165,9 @@ export async function seedDemoPreviewOnce(): Promise<void> {
       await db.appMeta.put({ id: CUSTOMER_TRANSACTIONS_META_KEY, value: JSON.stringify(snapshot.customerTransactions) });
       await db.appMeta.put({ id: SUPPLIERS_META_KEY, value: JSON.stringify(suppliers) });
       await db.appMeta.put({ id: SUPPLIER_TRANSACTIONS_META_KEY, value: JSON.stringify(supplierLedger) });
+
+      await db.appMeta.put({ id: EXPENSE_CATEGORIES_META_KEY, value: JSON.stringify(expenseCategories) });
+      await db.appMeta.put({ id: EXPENSES_META_KEY, value: JSON.stringify(demoExpenses) });
 
       await db.appMeta.put({ id: CASH_DRAWER_META_KEY, value: JSON.stringify(recorded) });
       await db.appMeta.put({ id: CASH_DRAWER_SIMPLE_RECEIPTS_META_KEY, value: JSON.stringify([receipt]) });

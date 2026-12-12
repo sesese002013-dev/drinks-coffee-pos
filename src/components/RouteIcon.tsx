@@ -42,6 +42,12 @@ const icons: Record<RouteId, ReactNode> = {
       <path d="M8 8.5V6a4 4 0 0 1 8 0v2.5M8.5 13h7" />
     </>
   ),
+  expenses: (
+    <>
+      <path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z" />
+      <path d="M9 8h6M9 11.5h6M9 15h3.5" />
+    </>
+  ),
   invoices: (
     <>
       <path d="M7 3.5h6.7L18 7.8v12.7H7z" />

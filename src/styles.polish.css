@@ -4440,3 +4440,85 @@ summary:focus-visible {
 .customer-actions .customer-delete-button{border-color:#e3b7ad;background:var(--danger-pale);color:var(--danger);}
 .customer-actions .customer-delete-button:hover:not(:disabled){border-color:var(--danger);}
 @media(max-width:520px){.customer-actions .customer-action-button{min-height:42px;padding:8px 6px;font-size:10.5px;}}
+
+/* =========== المصروفات وتقارير الربحية والأصناف =========== */
+
+.report-type-tabs { margin-top: 10px; }
+
+.report-top-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--caramel-pale);
+  color: #7a5024;
+  font-size: 9.5px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.report-list-value small {
+  display: block;
+  color: var(--muted-2);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-align: end;
+}
+
+.report-list-value small.warn { color: var(--danger); }
+
+.report-notes {
+  gap: 2px;
+}
+
+.report-notes li {
+  display: block;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.expense-source {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.expense-source-drawer {
+  border: 1px solid #e2c887;
+  background: #fdf3d5;
+  color: #7a5527;
+}
+
+.expense-source-safe {
+  border: 1px solid #c9d8e6;
+  background: #eef3f8;
+  color: #33506b;
+}
+
+.expenses-page textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.cash-drawer-expenses {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2c887;
+  border-radius: 10px;
+  background: #fff8df;
+  color: #72501b;
+  font-size: 11px;
+}
+
+.cash-drawer-expenses span { font-weight: 800; }
+.cash-drawer-expenses small { color: var(--muted); font-size: 10.5px; }

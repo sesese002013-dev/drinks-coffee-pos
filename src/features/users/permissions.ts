@@ -1,6 +1,6 @@
 import type { PermissionKey, SessionUser } from "./types";
 
-const MANAGER_ONLY = new Set(["users", "settings", "audit"]);
+const MANAGER_ONLY = new Set(["users", "settings", "audit", "expenses"]);
 const PERMISSION_ROUTES = new Set<string>(["products", "recipes", "inventory", "reports", "invoices"]);
 
 export function canAccessRoute(user: SessionUser, routeId: string): boolean {

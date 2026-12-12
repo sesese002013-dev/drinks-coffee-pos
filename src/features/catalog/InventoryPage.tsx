@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import AdminDeleteDialog from "../../components/AdminDeleteDialog";
 import { BASE_UNITS, unitLabel, type BaseUnit } from "../../lib/units";
+import { formatMoney } from "../../lib/money";
 import { deleteInventoryItem, saveInventoryItem } from "./catalogRepo";
 import type { Catalog, InventoryItem } from "./types";
 
@@ -11,6 +12,7 @@ interface EditorState {
   baseUnit: BaseUnit;
   stockText: string;
   lowText: string;
+  costText: string;
 }
 
 const emptyEditor: EditorState = {
@@ -19,15 +21,27 @@ const emptyEditor: EditorState = {
   name: "",
   baseUnit: "g",
   stockText: "",
-  lowText: ""
+  lowText: "",
+  costText: ""
 };
+
+function parseCostInput(value: string): number | null {
+  const clean = value.trim();
+  if (clean === "") return 0;
+  if (!/^\d+(?:\.\d{1,2})?$/.test(clean)) return null;
+  const [major, minor = ""] = clean.split(".");
+  const result = Number(major) * 100 + Number(minor.padEnd(2, "0"));
+  return Number.isSafeInteger(result) && result >= 0 ? result : null;
+}
 
 export default function InventoryPage({
   catalog,
-  onChanged
+  onChanged,
+  currency = "EGP"
 }: {
   catalog: Catalog;
   onChanged: () => Promise<boolean>;
+  currency?: string;
 }) {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [error, setError] = useState("");
@@ -68,7 +82,8 @@ export default function InventoryPage({
       name: item.name,
       baseUnit: item.baseUnit,
       stockText: String(item.stockQuantity),
-      lowText: String(item.lowStockLevel)
+      lowText: String(item.lowStockLevel),
+      costText: item.costPerUnitMinor ? (item.costPerUnitMinor / 100).toFixed(2) : ""
     });
     setError("");
     setStatus("");
@@ -91,6 +106,11 @@ export default function InventoryPage({
       setError("حد التنبيه يجب أن يكون عددًا صحيحًا لا يقل عن صفر.");
       return;
     }
+    const costPerUnitMinor = parseCostInput(editor.costText);
+    if (costPerUnitMinor === null) {
+      setError("تكلفة الوحدة يجب أن تكون رقمًا لا يقل عن صفر (مثال 0.08).");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -99,7 +119,8 @@ export default function InventoryPage({
         name: editor.name,
         baseUnit: editor.baseUnit,
         stockQuantity,
-        lowStockLevel
+        lowStockLevel,
+        costPerUnitMinor
       });
       await onChanged();
       setStatus(editor.mode === "edit" ? "تم تحديث الخامة." : "تمت إضافة الخامة.");
@@ -205,6 +226,15 @@ export default function InventoryPage({
                 required
               />
             </label>
+            <label>
+              تكلفة الوحدة ({currency})
+              <input
+                inputMode="decimal"
+                value={editor.costText}
+                onChange={(event) => setEditor({ ...editor, costText: event.target.value })}
+                placeholder="0.00"
+              />
+            </label>
           </div>
 
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -247,6 +277,7 @@ export default function InventoryPage({
                   </span>
                   <span className="catalog-sub">
                     {used > 0 ? `مستخدمة في ${used} وصفة/منتج` : "غير مستخدمة بعد"}
+                    {item.costPerUnitMinor ? ` · تكلفة الوحدة ${formatMoney(item.costPerUnitMinor, currency)}` : ""}
                   </span>
                 </div>
                 <div className="catalog-row-actions">

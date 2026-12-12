@@ -55,7 +55,7 @@ assert((await page.locator(".form-error").first().innerText()).includes("الر�
 // 2) دخول المدير وكل الأقسام.
 await loginAs("manager", "1234");
 const managerNav = await navLabels();
-assert(managerNav.length === 11, "عدد أقسام المدير غير متوقع: " + managerNav.join(" | "));
+assert(managerNav.length === 12, "عدد أقسام المدير غير متوقع: " + managerNav.join(" | "));
 assert(managerNav.some(label=>label.includes("الدرج")), "زر الدرج ناقص");
 { const s=managerNav.findIndex(label=>label.includes("البيع")); const d=managerNav.findIndex(label=>label.includes("الدرج")); const i=managerNav.findIndex(label=>label.includes("الفواتير")); assert(s>=0&&d===s+1&&i===d+1,"الترتيب يجب أن يكون البيع ثم الدرج ثم الفواتير"); }
 assert(managerNav.includes("الموردون"), "قسم الموردون ناقص");

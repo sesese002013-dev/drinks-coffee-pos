@@ -7,6 +7,7 @@ export interface InventoryItem {
   baseUnit: BaseUnit;
   stockQuantity: number; // بالوحدة الأساسية
   lowStockLevel: number; // حد التنبيه بالوحدة الأساسية
+  costPerUnitMinor?: number; // تكلفة الوحدة الأساسية بالقرش (لحساب ربحية المبيعات)
   updatedAt: number;
 }
 
@@ -45,6 +46,7 @@ export interface InventoryInput {
   baseUnit: BaseUnit;
   stockQuantity: number;
   lowStockLevel: number;
+  costPerUnitMinor?: number;
 }
 
 export interface DrinkInput {
